@@ -1,0 +1,49 @@
+
+name: Build Clash Commander AI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android tools
+        uses: android-actions/setup-android@v3
+
+      - name: Configure API key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          test -n "$GEMINI_API_KEY"
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> local.properties
+
+      - name: Download speech dependencies
+        run: |
+          chmod +x scripts/bootstrap_sherpa_deps.sh
+          bash scripts/bootstrap_sherpa_deps.sh
+
+      - name: Compile APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clash-Commander-AI
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
